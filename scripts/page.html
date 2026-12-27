@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>What Claude loads before you type</title>
+<style>
+:root{color-scheme:dark;--bg:#111314;--ink:#f3f1ec;--dim:#b3b1ab;--line:#2c2f31;--used:#2c7a4b;--none:#cf3a30;--mem:#2f66b3;--own:#4a4e54;--fix:#a86a10}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1160px;margin:auto;padding:40px 24px 64px}
+h1,h2,h3,.b,.n,.v{font-family:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif}
+h1{font-size:clamp(38px,6.4vw,68px);line-height:1.02;margin:0 0 12px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:30px;line-height:1.15;margin:52px 0 6px;font-weight:700}h3{font-size:22px;line-height:1.2;margin:0;font-weight:700;overflow-wrap:anywhere}
+p{margin:0 0 14px;color:var(--dim);max-width:68ch}p b{color:var(--ink)}
+[hidden]{display:none!important}
+#todo{list-style:none;margin:14px 0 0;padding:0}
+#todo li{display:grid;grid-template-columns:38px 1fr auto;gap:4px 14px;padding:14px 0;border-top:1px solid var(--line)}
+#todo .no{font:800 26px/1 "Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif;color:var(--dim)}
+#todo .save{font-weight:700;white-space:nowrap;text-align:right}
+#todo div p{margin:3px 0 0;overflow-wrap:anywhere}
+details{color:var(--dim);margin-top:4px}summary{cursor:pointer;color:var(--ink)}details span{overflow-wrap:anywhere}
+.legend{display:flex;flex-wrap:wrap;gap:10px 28px;margin:20px 0}.legend span{display:flex;align-items:center;gap:9px}
+.sq{width:18px;height:18px;flex:none}
+#map{position:relative;margin:8px 0 12px}
+.b{position:absolute;overflow:hidden;border:0;padding:6px 8px;color:#fff;text-align:left;display:block;font-weight:600;font-size:15px;line-height:1.12;cursor:pointer}
+.b span,.b small{display:block;overflow:hidden;text-overflow:ellipsis}.b small{font-weight:500;font-size:14px;margin-top:3px}
+.b.big{font-size:23px;padding:10px 12px}.b.big small{font-size:17px}
+.b:focus-visible,.b:hover{outline:3px solid #fff;outline-offset:-3px}
+.used{background:var(--used)}.none{background:var(--none)}.mem{background:var(--mem)}.own{background:var(--own)}.few{background:none;border:2px dashed #8d8f91}
+#info{min-height:3em;color:var(--ink)}
+#chips{display:flex;flex-wrap:wrap;gap:6px}.n{padding:4px 9px;font-size:15px;color:#fff;overflow-wrap:anywhere}
+.v{display:inline-block;min-width:46px;padding:1px 7px;text-align:center;font-weight:700;font-size:15px;color:#fff}
+.CUT{background:var(--none)}.FIX{background:var(--fix)}.KEEP{background:var(--used)}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th{text-align:left;color:var(--dim);font-weight:500}
+th,td{padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.name{overflow-wrap:anywhere;min-width:120px}td.name small,td small{display:block;color:var(--dim);font-size:14px;line-height:1.4}
+.num{text-align:right;white-space:nowrap}
+#more{margin:16px 0;padding:10px 18px;background:none;border:2px solid var(--ink);color:var(--ink);font:600 16px/1.2 inherit;cursor:pointer}
+@media(max-width:620px){main{padding:26px 14px 48px}.wide{display:none}table{font-size:15px}#todo li{grid-template-columns:26px 1fr}#todo .save{grid-column:2;text-align:left;order:3}th,td{padding-right:9px}}
+</style></head><body><main>
+<h1 id="h"></h1><p id="sub"></p>
+<section><h2>Do these first</h2><p id="gain"></p><ol id="todo"></ol></section>
+<h2 id="mh">The map</h2><div class="legend" id="legend"></div>
+<div id="map"></div><p id="info" aria-live="polite">Tap a block to read it.</p>
+<section id="few"><h2 id="fh"></h2><p>Your skill list is full, so Claude Code dropped the descriptions of the skills you use least. Claude then sees little more than these names, so it can miss the skill when you need it. To make room, turn off the ones marked CUT and shorten long descriptions.</p><div id="chips"></div></section>
+<h2>Every part, with advice</h2><p><b>CUT</b> means turn it off. <b>FIX</b> means make it shorter or repair it. <b>KEEP</b> means leave it.</p>
+<table><thead><tr><th></th><th>Name</th><th class="wide">Why</th><th class="num">Tokens</th><th class="num wide">Uses</th></tr></thead><tbody id="rows"></tbody></table>
+<button type="button" id="more" hidden></button>
+<section id="own"><h2>What you cannot cut</h2><p id="ownp"></p></section>
+<h2>How to turn things off</h2><p>This page changed nothing. Go back to Claude and say which numbers you want, for example <b>do 1 and 3</b>. Or do it by hand: <b>/skills</b> for a skill, <b>/mcp</b> for an MCP server, <b>/plugin</b> for a plugin. All of it can be turned on again.</p>
+<h2>Where the numbers come from</h2><p id="src"></p>
+</main><script>
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),k=n=>n==null?'?':n>=1e6?+(n/1e6).toFixed(1)+'M':n>=1000?(n/1000).toFixed(1)+'k':''+n;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const sum=l=>l.reduce((a,b)=>a+(b.tokens||0),0),s=(n,w)=>n+' '+w+(n===1?'':'s');
+const fixed=i=>i.uses==='always',built=i=>i.kind==='Built-in skill';
+const color=i=>fixed(i)?'mem':built(i)||i.uses==null?'own':i.uses===0||i.old?'none':'used';
+const uses=i=>fixed(i)?'loads every time':i.uses==null?'no count':i.uses===0?'no use found':i.uses.toLocaleString('en-US')+(i.uses===1?' use':' uses');
+const full=i=>`${i.name}. ${i.kind}. ${i.about?'About ':''}${k(i.tokens)} tokens. ${uses(i)}${i.last?', last: '+i.last:''}. ${i.verdict}: ${i.why}`;
+const mine=D.items.filter(i=>!built(i)),lost=mine.filter(i=>i.kind==='Skill'&&i.bare),few=lost,rest=mine.filter(i=>!few.includes(i)&&i.tokens>0);
+
+$('h').textContent=k(D.total)+' tokens load before you type';
+$('sub').textContent=`That is ${Math.round(100*D.total/D.room)}% of Claude's ${D.room>=1e6?k(D.room):Math.round(D.room/1000)+'k'} space. ${D.yours?k(D.yours)+' of it is yours: skills, MCP servers, memory files and agents':'None of it is yours yet'}. The other ${k(Math.max(0,D.total-D.yours))} is Claude Code's own.`;
+const pc=100*D.saved/D.total;
+$('gain').textContent=D.todo.length===0?'Nothing to do. Your setup is lean.':D.saved<10?'Turning things off saves hardly any tokens here. The repairs below still help Claude.':`Everything marked CUT together takes you from ${k(D.total)} to ${k(D.after)}. That saves ${k(D.saved)} tokens, ${pc<10?pc.toFixed(1):Math.round(pc)}%.`+(pc<5?' That is small: most of what loads is Claude Code\'s own, or you use it.':'')+(D.items.some(i=>i.verdict==='FIX')?' Repairing and shortening files comes on top.':'');
+D.todo.forEach((t,n)=>{
+  const li=el('li'),b=el('div');b.append(el('h3','',t.title),el('p','',t.text+' '+t.how));
+  if(t.names.length){const d=el('details');d.append(el('summary','','Show '+(t.names.length===1?'the name':'the '+t.names.length+' names')),el('span','',t.names.join(', ')));b.append(d)}
+  li.append(el('span','no',n+1),b,el('span','save',t.tokens==null?'you decide':t.tokens<10?'few tokens':'saves '+k(t.tokens)));$('todo').append(li)});
+for(const[c,t]of[['used','You use it'],['none','No use found, or not for a long time'],['mem','Loads every time (memory files)'],['own','No count']])if(rest.some(i=>color(i)===c)||c!=='own'){const x=el('span');x.append(el('i','sq '+c),t);$('legend').append(x)}
+
+// Squarified treemap: fills a box with blocks whose area is the token count.
+const fill=(list,x,y,w,h)=>{
+  const out=[],all=list.reduce((a,b)=>a+b.v,0);if(!all)return out;
+  const f=w*h/all;list=list.map(b=>({b,a:b.v*f})).sort((p,q)=>q.a-p.a);
+  while(list.length){
+    const s=Math.min(w,h),worst=r=>{const t=r.reduce((a,b)=>a+b.a,0);return Math.max(...r.map(b=>Math.max(s*s*b.a/(t*t),t*t/(s*s*b.a))))};
+    const r=[list.shift()];while(list.length&&worst([...r,list[0]])<=worst(r))r.push(list.shift());
+    const q=r.reduce((a,b)=>a+b.a,0)/s;let o=0;
+    for(const b of r){const n=b.a/q;out.push(w>=h?{b:b.b,x,y:y+o,w:q,h:n}:{b:b.b,x:x+o,y,w:n,h:q});o+=n}
+    if(w>=h){x+=q;w-=q}else{y+=q;h-=q}
+  }
+  return out};
+const groups=['Skill','MCP server','Memory file','Agent','Start-up hook'].map(g=>{
+  const l=rest.filter(i=>i.kind===g).map(i=>({v:i.tokens,i}));
+  if(g==='Skill'&&few.length)l.push({v:Math.max(1,sum(few)),i:null});
+  return{v:l.reduce((a,b)=>a+b.v,0),l}}).filter(g=>g.v);
+const label=i=>i.kind==='Memory file'&&i.name.length>30?'\u2026'+i.name.split(/(?=[\\/])/).slice(-2).join(''):i.name;
+let last=0;
+const draw=()=>{
+  const m=$('map'),W=m.clientWidth;if(!W||W===last||!groups.length)return;last=W;
+  const H=Math.round(Math.max(groups.length===1&&groups[0].l.length<4?240:640,Math.min(1500,760000/W)*(groups.length===1&&groups[0].l.length<4?.35:1)));m.style.height=H+'px';m.textContent='';
+  for(const g of fill(groups,0,0,W,H))for(const r of fill(g.b.l,g.x,g.y,g.w,g.h)){
+    const i=r.b.i,e=el('button','b '+(i?color(i):'few')+(r.w>190&&r.h>100?' big':''));e.type='button';
+    e.style.cssText=`left:${r.x+1}px;top:${r.y+1}px;width:${Math.max(1,r.w-2)}px;height:${Math.max(1,r.h-2)}px`;
+    const tip=i?full(i):`${s(few.length,'skill')} with only a name. ${k(sum(few))} tokens together.`+(lost.length?' They are listed below.':'');
+    e.title=tip;e.setAttribute('aria-label',tip);
+    const lines=[i?label(i):s(few.length,'skill')+' with only a name',(i&&i.kind!=='Skill'?i.kind+', ':'')+k(i?i.tokens:sum(few)),i?uses(i):''].filter(Boolean);
+    e.append(el('span','',lines[0]),...lines.slice(1).map(t=>el('small','',t)));m.append(e);
+    const over=()=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1;
+    if(over())e.classList.remove('big');
+    if(e.offsetWidth<56||e.offsetHeight<28){e.textContent='';e.style.padding=0}
+    while(e.children.length&&over())e.lastChild.remove();
+    e.onclick=()=>{$('info').textContent=tip}}
+};
+if(groups.length)new ResizeObserver(draw).observe($('map'));
+else{for(const i of['legend','map'])$(i).hidden=true;$('info').textContent='There is nothing of yours to draw yet: no skills, no MCP servers and no memory files.'}
+
+$('few').hidden=!lost.length;$('fh').textContent=s(lost.length,'skill')+' with only a name';
+for(const i of lost){const x=el('span','n '+color(i),i.name);x.title=full(i);$('chips').append(x)}
+const row=i=>{
+  const r=el('tr'),v=el('td'),n=el('td','name'),w=el('td','wide');
+  v.append(el('span','v '+i.verdict,i.verdict));
+  n.append(i.name,el('small','',i.kind+(i.tools&&i.tools.length?', '+s(i.tools.length,'tool'):'')));
+  const why=i.why+(i.how&&i.verdict!=='KEEP'?' '+i.how:'');
+  w.append(why);n.append(((x)=>{x.style.color='inherit';return x})(el('small','narrow',why)));
+  for(const x of[w,n]){
+    if(i.checks&&i.checks.length){const d=el('details');d.append(el('summary','','Show '+s(i.checks.length,'line')));for(const c of i.checks)d.append(el('small','',`Line ${c[0]} ${c[3]}.`));x.append(d)}
+    if(i.tools&&i.tools.length){const d=el('details');d.append(el('summary','','Show the tool names'),el('small','',i.tools.join(', ')));x.append(d)}}
+  n.querySelectorAll('.narrow,details').forEach(e=>e.classList.add('narrow'));
+  r.append(v,n,w,el('td','num',(i.about?'~':'')+k(i.tokens)),(()=>{const u=el('td','num wide',i.uses==='always'?'every time':i.uses==null?'no count':i.uses===0?'none found':i.uses.toLocaleString('en-US'));if(i.last)u.append(el('small','',i.last));return u})());
+  return r};
+const css=el('style');css.textContent='.narrow{display:none!important}@media(max-width:620px){.narrow{display:block!important}}';document.head.append(css);
+const SHOW=60;D.items.slice(0,SHOW).forEach(i=>$('rows').append(row(i)));
+if(D.items.length>SHOW){$('more').hidden=false;$('more').textContent=`Show all ${D.items.length}`;$('more').onclick=()=>{D.items.slice(SHOW).forEach(i=>$('rows').append(row(i)));$('more').hidden=true}}
+const nb=D.items.filter(built);
+$('ownp').textContent=`Claude Code's own prompt and tools cost ${k(Math.max(0,D.total-D.yours-D.builtin))}. ${nb.length?`Its ${nb.length} built-in skills cost ${k(D.builtin)} more. Those you can turn off in /skills, but then Claude no longer uses them by itself.`:''}`;
+const c=D.cover;
+$('src').textContent=`Tokens: Claude Code's own /context, on ${D.date}, in ${D.folder}. Other folders load other files, and the desktop app and the terminal each bring their own tools, so the total is not the same everywhere. The cost of an MCP server is measured by starting Claude Code with only that server on. Skill uses: ${D.counted?'/skill-doctor, on this computer':'Claude Code\'s own counter on this computer and the saved sessions'}. All other uses: ${c.files?`${c.read.toLocaleString('en-US')} session files saved on this computer since ${c.since}`+(c.read<c.files?`. ${(c.files-c.read).toLocaleString('en-US')} older ones were skipped to stay fast`:''):'no saved sessions yet'}. "No use found" does not mean never: other computers and deleted sessions are not counted.`+(D.free.length?` ${s(D.free.length,'more skill')} cost nothing until you type the name.`:'')+(D.app?' The desktop app adds its own tools and connectors to a session. They are not in these numbers.':'');
+</script></body></html>
